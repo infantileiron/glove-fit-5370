@@ -1,6 +1,7 @@
 from unittest import TestCase
 
 from app.domain.contracts import DEMOS, OTHER_POLICY, POLICY, QUERY, RECORDS
+from app.domain.comparison import replay
 from app.domain.engine import evaluate
 from app.domain.workflow import apply
 
@@ -68,3 +69,56 @@ class GloveTests(TestCase):
             evaluate(NATIVE, RECORDS, POLICY, {})
         with self.assertRaises(ValueError):
             evaluate({**QUERY, "liner_mm": 0}, RECORDS, POLICY, {})
+
+
+CANDIDATE = {**POLICY, "max_length_error_mm": 1.5}
+COHORT_QUERY = {"text": "试戴", "palm_cm": 19.8, "hand_cm": 18.3, "minute": 480}
+
+
+class ComparisonTests(TestCase):
+    def case(self, fit_base, fit_candidate, tried_base=True, tried_candidate=True, query=COHORT_QUERY):
+        trials = []
+        if tried_base:
+            trials.append({"event": 1, "customer": "c1", "glove": "GF-101", "fit": fit_base})
+        if tried_candidate:
+            trials.append({"event": 2, "customer": "c1", "glove": "GF-103", "fit": fit_candidate})
+        result = replay([{"customer": "c1", "query": query}], trials, RECORDS, POLICY, CANDIDATE)
+        return result["cases"][0]
+
+    def test_changed_choice_needs_both_tryons_and_prefers_fit(self):
+        # Base picks GF-101, candidate picks GF-103 for this hand length.
+        winner = self.case(False, True)
+        self.assertEqual((winner["base_top"], winner["candidate_top"]), ("GF-101", "GF-103"))
+        self.assertEqual(winner["verdict"], "win")
+        loser = self.case(True, False)
+        self.assertEqual(loser["verdict"], "loss")
+        equal = self.case(True, True)
+        self.assertEqual(equal["verdict"], "tie")
+
+    def test_untried_or_unconcluded_pairs_are_unknown(self):
+        self.assertEqual(self.case(False, True, tried_candidate=False)["reason"], "not_tried")
+        self.assertEqual(self.case(False, None)["reason"], "no_conclusion")
+        self.assertEqual(self.case(None, True)["reason"], "no_conclusion")
+
+    def test_same_first_choice_is_a_tie_without_trial_facts(self):
+        same = {"text": "试戴", "palm_cm": 19.8, "hand_cm": 18.5, "minute": 480}
+        result = replay([{"customer": "c1", "query": same}], [], RECORDS, POLICY, CANDIDATE)
+        self.assertEqual(result["cases"][0]["verdict"], "tie")
+        self.assertEqual(result["counts"], {"win": 0, "loss": 0, "tie": 1, "unknown": 0})
+
+    def test_missing_measurements_or_no_recommendation_is_unknown(self):
+        missing = {"text": "试戴", "hand_cm": 18.3, "minute": 480}
+        result = replay([{"customer": "c1", "query": missing}], [], RECORDS, POLICY, CANDIDATE)
+        self.assertEqual(result["cases"][0]["reason"], "missing_measurement")
+        # A hand length that the candidate policy rejects leaves only one side ranked.
+        rejected = {"text": "试戴", "palm_cm": 19.8, "hand_cm": 19.0, "minute": 480}
+        result = replay([{"customer": "c1", "query": rejected}], [], RECORDS, POLICY, CANDIDATE)
+        self.assertEqual(result["cases"][0]["reason"], "no_recommendation")
+
+    def test_cutoff_ignores_late_trial_records(self):
+        trials = [{"event": 1, "customer": "c1", "glove": "GF-101", "fit": False},
+                  {"event": 2, "customer": "c1", "glove": "GF-103", "fit": True}]
+        signed = replay([{"customer": "c1", "query": COHORT_QUERY}], trials[:1], RECORDS, POLICY, CANDIDATE, 1)
+        self.assertEqual(signed["counts"]["unknown"], 1)
+        later = replay([{"customer": "c1", "query": COHORT_QUERY}], trials, RECORDS, POLICY, CANDIDATE)
+        self.assertEqual(later["counts"]["win"], 1)

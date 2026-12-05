@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -79,4 +79,31 @@ CREATE TABLE IF NOT EXISTS responses (
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);
 CREATE INDEX IF NOT EXISTS journal_generation ON journal(generation, event DESC);
+CREATE TABLE IF NOT EXISTS trials (
+    event INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer TEXT NOT NULL,
+    glove TEXT NOT NULL,
+    fit INTEGER CHECK(fit IN (0,1)),
+    actor TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS comparisons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    base_revision INTEGER NOT NULL REFERENCES policies(revision),
+    candidate_revision INTEGER NOT NULL REFERENCES policies(revision),
+    generation INTEGER NOT NULL REFERENCES releases(generation),
+    snapshot TEXT NOT NULL,
+    trial_high_water INTEGER NOT NULL,
+    counts TEXT NOT NULL,
+    members TEXT NOT NULL,
+    cases TEXT NOT NULL,
+    expected_counts TEXT,
+    signature TEXT NOT NULL,
+    invalidated INTEGER NOT NULL DEFAULT 0 CHECK(invalidated IN (0,1)),
+    invalidated_at INTEGER,
+    current_counts TEXT
+);
+CREATE INDEX IF NOT EXISTS trials_by_customer ON trials(customer, event);
+CREATE INDEX IF NOT EXISTS comparisons_by_candidate ON comparisons(candidate_revision, id DESC);
 """

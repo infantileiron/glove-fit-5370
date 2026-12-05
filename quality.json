@@ -104,7 +104,9 @@
         "app/domain/contracts.py",
         "app/domain/engine.py",
         "app/domain/features.py",
-        "app/domain/workflow.py"
+        "app/domain/workflow.py",
+        "app/domain/comparison.py",
+        "app/comparison.py"
       ],
       "tests": [
         "tests/test_domain.py::GloveTests.test_demos",
@@ -113,7 +115,21 @@
         "tests/test_domain.py::GloveTests.test_stale_and_future_samples_suppressed",
         "tests/test_domain.py::GloveTests.test_rollout_requires_fixture_coverage_and_exact_proof",
         "tests/test_domain.py::GloveTests.test_sources_only_move_forward_and_require_real_inspection",
-        "tests/test_domain.py::GloveTests.test_conflicting_features_and_incompatible_inputs_raise"
+        "tests/test_domain.py::GloveTests.test_conflicting_features_and_incompatible_inputs_raise",
+        "tests/test_domain.py::ComparisonTests.test_changed_choice_needs_both_tryons_and_prefers_fit",
+        "tests/test_domain.py::ComparisonTests.test_untried_or_unconcluded_pairs_are_unknown",
+        "tests/test_domain.py::ComparisonTests.test_same_first_choice_is_a_tie_without_trial_facts",
+        "tests/test_domain.py::ComparisonTests.test_missing_measurements_or_no_recommendation_is_unknown",
+        "tests/test_domain.py::ComparisonTests.test_cutoff_ignores_late_trial_records",
+        "tests/test_comparison.py::ComparisonTests.test_replay_uses_query_time_and_release_snapshot",
+        "tests/test_comparison.py::ComparisonTests.test_changed_choice_counts_win_after_both_tryons",
+        "tests/test_comparison.py::ComparisonTests.test_untried_pair_stays_unknown",
+        "tests/test_comparison.py::ComparisonTests.test_signed_result_replays_exactly_after_unrelated_supplement",
+        "tests/test_comparison.py::ComparisonTests.test_supplement_that_moves_win_or_unknown_invalidates_and_blocks_enabling",
+        "tests/test_comparison.py::ComparisonTests.test_late_supplement_that_does_not_move_counts_still_passes",
+        "tests/test_comparison.py::ComparisonTests.test_signing_rejects_counts_changed_since_review",
+        "tests/test_comparison.py::ComparisonTests.test_verify_detects_a_tampered_conclusion",
+        "tests/test_comparison.py::ComparisonTests.test_counter_can_record_and_replay_but_not_sign"
       ]
     }
   ],
@@ -153,6 +169,18 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "晚到的试戴补记让已签结论的胜负或未知数改变而仍被启用",
+      "test": "tests/test_comparison.py::ComparisonTests.test_supplement_that_moves_win_or_unknown_invalidates_and_blocks_enabling"
+    },
+    {
+      "risk": "签下的对比结论被原地改动后无法原样重现",
+      "test": "tests/test_comparison.py::ComparisonTests.test_verify_detects_a_tampered_conclusion"
+    },
+    {
+      "risk": "无关补记误伤已签结论或按当前状态重算推翻历史复核",
+      "test": "tests/test_comparison.py::ComparisonTests.test_signed_result_replays_exactly_after_unrelated_supplement"
     }
   ]
 }

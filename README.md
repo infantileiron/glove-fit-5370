@@ -27,6 +27,10 @@ python3 -m unittest
 - 08:20 新称量台采同一只手的掌围 198 毫米与手长 185 毫米，复核交给柜员。
 - 08:30 现场试戴记录版型和偏差；操作员据此决定租借手套尺寸。
 
+## 换规则前的对比
+
+启用新首选规则前，用同一批客人的当时手寸、查询时间和同一发布库存回放 `base_revision` 与 `candidate_revision`。判定口径与 `record_trial`、`compare_rules`、`sign_comparison`、`verify_comparison` 四个业务命令见 [HTTP 字段](docs/http.md)。签下的结论可按试戴高位原样重现；晚到的补记若改变赢/负/未知计数会让旧结论失效，重新签署前暂缓启用新规则。
+
 ## HTTP 服务
 
 设置三个不同的 CATALOG_*_TOKEN 后运行 `python3 -m app serve --seed`。使用 Docker 时，也可运行 `docker compose up --build`。默认绑定同机的 8000 端口。

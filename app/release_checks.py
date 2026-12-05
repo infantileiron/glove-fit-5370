@@ -1,6 +1,6 @@
 import re
 
-from app import inventory, policies, releases
+from app import comparison, inventory, policies, releases
 from app.domain.contracts import DEMOS
 from app.errors import BusinessError, Conflict
 from app.jsoncodec import digest, integer, object_value
@@ -52,6 +52,9 @@ def publish(db, actor, body):
     require_match = body.get("require_match", False)
     if type(require_match) is not bool:
         raise BusinessError("require_match must be boolean")
+    # A rule whose signed replay was invalidated by late trial records must be
+    # recomputed and signed again before it can go live.
+    comparison.publish_gate(db, revision)
     snapshot = _snapshot(db)
     _, high_water, checksum = snapshot
     _expect(body, "expected_high_water", high_water)

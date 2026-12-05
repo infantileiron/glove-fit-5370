@@ -1,3 +1,4 @@
+from app import comparison
 from app.domain import contracts
 from app.domain.contracts import COMMANDS
 from app.domain.workflow import apply
@@ -8,11 +9,26 @@ from app.policies import get, stage
 from app.releases import publish, require_generation
 from app.search import context_for, execute
 
+TRIAL_COMMANDS = {"record_trial": lambda db, actor, payload: comparison.record_trial(db, actor.name, payload),
+                  "compare_rules": lambda db, actor, payload: comparison.compare_rules(db, payload),
+                  "sign_comparison": lambda db, actor, payload: comparison.sign_comparison(db, actor.name, payload),
+                  "verify_comparison": lambda db, actor, payload: comparison.verify_comparison(db, payload)}
+# Recording and replaying facts is counter work; a sign-off needs edit authority.
+COUNTER_COMMANDS = ("record_trial", "compare_rules", "verify_comparison")
+
 
 def operate(db, actor, command, payload, expected):
     command = text(command, "command", 70)
     if command not in COMMANDS:
         raise BusinessError("Unknown business operation")
+    # Trial facts and rule replays are append-only bookkeeping; they neither read
+    # nor require a live release, so they may be recorded before the first publish.
+    if command in TRIAL_COMMANDS:
+        actor.require("workflow" if command in COUNTER_COMMANDS else "edit")
+        request = object_value(payload, "operation payload")
+        result = TRIAL_COMMANDS[command](db, actor, request)
+        dump(result)
+        return {"response": result, "changed": [], "generation": None, "revision": None}
     if command not in getattr(contracts, "VIEWER_COMMANDS", ()):
         actor.require("edit")
     if any(piece in command for piece in ("publish", "activate", "kill", "rollback", "embargo",
@@ -59,6 +75,8 @@ def operate(db, actor, command, payload, expected):
         policy = get(db, revision)
         for query, _ in DEMOS:
             execute(query, updated, policy, context_for(actor, current, query))
+        if revision != current["revision"]:
+            comparison.publish_gate(db, revision)
         current = publish(db, revision, expected, actor.name)
     response = object_value(result.get("response", {}), "operation response")
     dump(response)
