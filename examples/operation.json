@@ -1,0 +1,13 @@
+{
+  "command": "stock_observation",
+  "payload": {
+    "id": "GF-101",
+    "palm_mm": 204,
+    "hand_mm": 185,
+    "cuff_mm": 200,
+    "stock": 0,
+    "observed_minute": 479,
+    "minute": 480
+  },
+  "expected_generation": 1
+}
